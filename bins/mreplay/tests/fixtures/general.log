@@ -1,0 +1,19 @@
+/usr/sbin/mysqld, Version: 8.0.40 (MySQL Community Server - GPL). started with:
+Tcp port: 3306  Unix socket: /var/run/mysqld/mysqld.sock
+Time                 Id Command    Argument
+2027-01-10T14:00:00.000100Z	   12 Connect	app@10.0.0.5 on shop using TCP/IP
+2027-01-10T14:00:00.000200Z	   12 Query	SET NAMES utf8mb4
+2027-01-10T14:00:00.001000Z	   12 Query	SELECT * FROM orders WHERE customer_ref = 'C-1001'
+2027-01-10T14:00:00.002000Z	   13 Connect	repl@10.0.0.9 on  using TCP/IP
+2027-01-10T14:00:00.002100Z	   13 Binlog Dump GTID	Log: '' Pos: 4 GTIDs: ''
+2027-01-10T14:00:00.003000Z	   12 Prepare	SELECT * FROM orders WHERE id = ?
+2027-01-10T14:00:00.003100Z	   12 Execute	SELECT * FROM orders WHERE id = 42
+2027-01-10T14:00:00.003200Z	   12 Execute	SELECT * FROM orders WHERE id = 43
+2027-01-10T14:00:00.004000Z	   14 Query	UPDATE orders
+   SET status = 'paid'
+ WHERE id = 42
+2027-01-10T14:00:00.005000Z	   12 Query	SELECT * FROM orders WHERE customer_ref = 'C-2002'
+2027-01-10T14:00:01.000000Z	   12 Quit
+2027-01-10T14:00:02.000000Z	   15 Connect	monitor@localhost on  using Socket
+2027-01-10T14:00:02.000100Z	   15 Query	SELECT 1
+2027-01-10T14:00:02.000200Z	   15 Quit

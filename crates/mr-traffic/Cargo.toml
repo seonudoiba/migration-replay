@@ -1,0 +1,21 @@
+[package]
+name = "mr-traffic"
+description = "Migration Replay traffic file (.mrt): records, writer, reader, statistics."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+postcard.workspace = true
+serde.workspace = true
+sql-rewrite.workspace = true
+thiserror.workspace = true
+zstd.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

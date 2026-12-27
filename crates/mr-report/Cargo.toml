@@ -1,0 +1,23 @@
+[package]
+name = "mr-report"
+description = "Migration Replay reports: expected changes, redaction, and HTML, JSON, JUnit and Markdown output."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+mr-locks.workspace = true
+mr-perf.workspace = true
+mr-replay.workspace = true
+mr-shadow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sql-rewrite.workspace = true
+
+[dev-dependencies]
+toml.workspace = true
+
+[lints]
+workspace = true

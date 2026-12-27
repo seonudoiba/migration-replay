@@ -1,0 +1,8 @@
+/target
+*.mrt.partial
+/.mreplay
+/run
+/corpus/.work
+/.claude
+# The product requirements and design document stay private.
+/TECHNICAL_DOCUMENTATION.md

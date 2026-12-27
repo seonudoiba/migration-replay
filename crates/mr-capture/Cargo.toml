@@ -1,0 +1,18 @@
+[package]
+name = "mr-capture"
+description = "Migration Replay capture sources: MySQL/MariaDB general and slow log importers."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+chrono.workspace = true
+mr-traffic.workspace = true
+sql-rewrite.workspace = true
+thiserror.workspace = true
+xxhash-rust.workspace = true
+
+[lints]
+workspace = true

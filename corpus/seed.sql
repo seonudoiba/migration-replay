@@ -1,0 +1,17 @@
+CREATE DATABASE shop;
+USE shop;
+CREATE TABLE customers (id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, ref VARCHAR(20) NOT NULL UNIQUE, name VARCHAR(100) NOT NULL) ENGINE=InnoDB;
+CREATE TABLE orders (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  customer_id INT UNSIGNED NOT NULL,
+  status VARCHAR(20) NOT NULL,
+  total DECIMAL(12,2) NOT NULL,
+  created_at DATETIME NOT NULL,
+  CONSTRAINT fk_orders_customer FOREIGN KEY (customer_id) REFERENCES customers (id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+CREATE TABLE audit (id BIGINT AUTO_INCREMENT PRIMARY KEY, order_id BIGINT UNSIGNED, at DATETIME);
+CREATE TRIGGER orders_audit AFTER UPDATE ON orders FOR EACH ROW INSERT INTO audit (order_id, at) VALUES (NEW.id, NOW());
+SET SESSION cte_max_recursion_depth = 1000000;
+INSERT INTO customers (ref, name) WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000) SELECT CONCAT('C-', i), CONCAT('Customer ', i) FROM n;
+INSERT INTO orders (customer_id, status, total, created_at) WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 200000)
+  SELECT 1 + (i % 2000), ELT(1 + (i % 3), 'new', 'paid', 'sent'), (i % 997) + 0.99, '2026-01-01' + INTERVAL i MINUTE FROM n;

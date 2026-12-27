@@ -1,0 +1,6 @@
+[[expect]]
+kind = "column_renamed"
+table = "customers"
+from = "ref"
+to = "code"
+reason = "the application switches to `code` in the release before this migration"

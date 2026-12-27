@@ -1,0 +1,20 @@
+[package]
+name = "mr-locks"
+description = "Migration Replay lock analysis: the migration under replayed traffic on shadow C, and who waits."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+mr-perf.workspace = true
+mr-replay.workspace = true
+mr-shadow.workspace = true
+mr-traffic.workspace = true
+mysql.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

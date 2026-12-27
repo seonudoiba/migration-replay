@@ -1,0 +1,92 @@
+/usr/sbin/mysqld, Version: 8.0.40 (MySQL Community Server - GPL). started with:
+Tcp port: 3306  Unix socket: /var/run/mysqld/mysqld.sock
+Time                 Id Command    Argument
+2027-01-04T09:00:00.001474Z	   11 Connect	app@10.0.0.7 on shop using TCP/IP
+2027-01-04T09:00:00.004401Z	   11 Query	SET NAMES utf8mb4
+2027-01-04T09:00:00.007130Z	   11 Query	SET SESSION sql_mode = 'STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION'
+2027-01-04T09:00:00.008164Z	   12 Connect	app@10.0.0.7 on shop using TCP/IP
+2027-01-04T09:00:00.010179Z	   12 Query	SET NAMES utf8mb4
+2027-01-04T09:00:00.013152Z	   12 Query	SET SESSION sql_mode = 'STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION'
+2027-01-04T09:00:00.015593Z	   13 Connect	app@10.0.0.7 on shop using TCP/IP
+2027-01-04T09:00:00.018655Z	   13 Query	SET NAMES utf8mb4
+2027-01-04T09:00:00.021534Z	   13 Query	SET SESSION sql_mode = 'STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION'
+2027-01-04T09:00:00.022302Z	   14 Connect	app@10.0.0.7 on shop using TCP/IP
+2027-01-04T09:00:00.025282Z	   14 Query	SET NAMES utf8mb4
+2027-01-04T09:00:00.025835Z	   14 Query	SET SESSION sql_mode = 'STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION'
+2027-01-04T09:00:00.027397Z	   14 Prepare	SELECT id, total FROM orders WHERE customer_id = ? AND status = ?
+2027-01-04T09:00:00.030834Z	   12 Query	SELECT id, status, total FROM orders WHERE customer_id = 393
+2027-01-04T09:00:00.033285Z	   14 Execute	SELECT id, total FROM orders WHERE customer_id = 1108 AND status = 'sent'
+2027-01-04T09:00:00.034401Z	   14 Query	SELECT COUNT(*) FROM audit
+2027-01-04T09:00:00.035522Z	   12 Query	SELECT * FROM orders WHERE id = 166425
+2027-01-04T09:00:00.038772Z	   14 Execute	SELECT id, total FROM orders WHERE customer_id = 1519 AND status = 'new'
+2027-01-04T09:00:00.042377Z	   11 Query	SELECT id, name FROM customers WHERE id = 327
+2027-01-04T09:00:00.046072Z	   11 Query	SELECT * FROM customers WHERE ref = 'C-617'
+2027-01-04T09:00:00.047675Z	   11 Query	SELECT * FROM customers WHERE id = 1687
+2027-01-04T09:00:00.051119Z	   14 Query	SELECT COUNT(*) FROM audit
+2027-01-04T09:00:00.053236Z	   14 Execute	SELECT id, total FROM orders WHERE customer_id = 1463 AND status = 'paid'
+2027-01-04T09:00:00.055233Z	   14 Query	SELECT NOW(), CURDATE()
+2027-01-04T09:00:00.056289Z	   11 Query	SELECT id FROM customers WHERE name = 'customer 74'
+2027-01-04T09:00:00.059541Z	   14 Execute	SELECT id, total FROM orders WHERE customer_id = 445 AND status = 'paid'
+2027-01-04T09:00:00.061274Z	   14 Query	SELECT COUNT(*) FROM audit
+2027-01-04T09:00:00.063851Z	   14 Quit
+2027-01-04T09:00:00.066747Z	   12 Query	INSERT INTO orders (customer_id, status, total, created_at) VALUES (1176, 'new', 360.69, NOW())
+2027-01-04T09:00:00.069640Z	   12 Query	SELECT LAST_INSERT_ID()
+2027-01-04T09:00:00.070257Z	   11 Query	SELECT c.ref, COUNT(o.id) FROM customers c JOIN orders o ON o.customer_id = c.id WHERE c.id IN (1852, 690, 1397) GROUP BY c.ref
+2027-01-04T09:00:00.073506Z	   12 Query	SELECT SUM(total) FROM orders WHERE customer_id = 1241
+2027-01-04T09:00:00.076867Z	   13 Query	BEGIN
+2027-01-04T09:00:00.079586Z	   12 Query	SELECT id, status, total FROM orders WHERE customer_id = 1976
+2027-01-04T09:00:00.082417Z	   13 Query	UPDATE orders SET status = 'paid' WHERE id = 42756
+2027-01-04T09:00:00.085601Z	   11 Query	SELECT id, name FROM customers WHERE id = 1462
+2027-01-04T09:00:00.089507Z	   11 Query	SELECT * FROM customers WHERE ref = 'C-1297'
+2027-01-04T09:00:00.091174Z	   13 Query	UPDATE customers SET name = CONCAT(name, '.') WHERE id = 547
+2027-01-04T09:00:00.093648Z	   11 Query	SELECT * FROM customers WHERE id = 130
+2027-01-04T09:00:00.096128Z	   13 Query	COMMIT
+2027-01-04T09:00:00.099907Z	   11 Query	SELECT id FROM customers WHERE name = 'customer 705'
+2027-01-04T09:00:00.100489Z	   11 Query	SELECT c.ref, COUNT(o.id) FROM customers c JOIN orders o ON o.customer_id = c.id WHERE c.id IN (841, 1838, 309) GROUP BY c.ref
+2027-01-04T09:00:00.104137Z	   12 Query	SELECT * FROM orders WHERE id = 111973
+2027-01-04T09:00:00.107115Z	   12 Query	INSERT INTO orders (customer_id, status, total, created_at) VALUES (1788, 'new', 122.06, NOW())
+2027-01-04T09:00:00.110734Z	   13 Query	SELECT order_id, at FROM audit WHERE order_id = 42756
+2027-01-04T09:00:00.114176Z	   11 Query	SELECT id, name FROM customers WHERE id = 774
+2027-01-04T09:00:00.116932Z	   13 Query	SELECT status, COUNT(*) FROM orders WHERE customer_id BETWEEN 678 AND 698 GROUP BY status
+2027-01-04T09:00:00.119502Z	   12 Query	SELECT LAST_INSERT_ID()
+2027-01-04T09:00:00.121270Z	   11 Query	SELECT * FROM customers WHERE ref = 'C-74'
+2027-01-04T09:00:00.122212Z	   11 Query	SELECT * FROM customers WHERE id = 158
+2027-01-04T09:00:00.122840Z	   13 Query	BEGIN
+2027-01-04T09:00:00.125010Z	   11 Query	SELECT id FROM customers WHERE name = 'customer 1990'
+2027-01-04T09:00:00.126588Z	   12 Query	SELECT SUM(total) FROM orders WHERE customer_id = 1251
+2027-01-04T09:00:00.128479Z	   11 Query	SELECT c.ref, COUNT(o.id) FROM customers c JOIN orders o ON o.customer_id = c.id WHERE c.id IN (1413, 87, 1778) GROUP BY c.ref
+2027-01-04T09:00:00.129545Z	   12 Query	SELECT id, status, total FROM orders WHERE customer_id = 738
+2027-01-04T09:00:00.131930Z	   12 Query	SELECT * FROM orders WHERE id = 98764
+2027-01-04T09:00:00.134011Z	   13 Query	UPDATE orders SET status = 'paid' WHERE id = 140399
+2027-01-04T09:00:00.136950Z	   13 Query	UPDATE customers SET name = CONCAT(name, '.') WHERE id = 1776
+2027-01-04T09:00:00.139740Z	   13 Query	COMMIT
+2027-01-04T09:00:00.143563Z	   11 Query	SELECT id, name FROM customers WHERE id = 1271
+2027-01-04T09:00:00.145174Z	   13 Query	SELECT order_id, at FROM audit WHERE order_id = 140399
+2027-01-04T09:00:00.146647Z	   12 Query	INSERT INTO orders (customer_id, status, total, created_at) VALUES (1300, 'new', 738.92, NOW())
+2027-01-04T09:00:00.148938Z	   12 Query	SELECT LAST_INSERT_ID()
+2027-01-04T09:00:00.150679Z	   12 Query	SELECT SUM(total) FROM orders WHERE customer_id = 1068
+2027-01-04T09:00:00.151225Z	   13 Query	SELECT status, COUNT(*) FROM orders WHERE customer_id BETWEEN 695 AND 715 GROUP BY status
+2027-01-04T09:00:00.153014Z	   12 Query	SELECT id, status, total FROM orders WHERE customer_id = 1188
+2027-01-04T09:00:00.156036Z	   11 Query	SELECT * FROM customers WHERE ref = 'C-772'
+2027-01-04T09:00:00.157081Z	   13 Query	BEGIN
+2027-01-04T09:00:00.160150Z	   11 Query	SELECT * FROM customers WHERE id = 1298
+2027-01-04T09:00:00.162095Z	   12 Query	SELECT * FROM orders WHERE id = 122225
+2027-01-04T09:00:00.164039Z	   13 Query	UPDATE orders SET status = 'paid' WHERE id = 165723
+2027-01-04T09:00:00.165681Z	   13 Query	UPDATE customers SET name = CONCAT(name, '.') WHERE id = 1448
+2027-01-04T09:00:00.168186Z	   13 Query	COMMIT
+2027-01-04T09:00:00.168934Z	   11 Query	SELECT id FROM customers WHERE name = 'customer 1208'
+2027-01-04T09:00:00.169521Z	   13 Query	SELECT order_id, at FROM audit WHERE order_id = 165723
+2027-01-04T09:00:00.171244Z	   12 Query	INSERT INTO orders (customer_id, status, total, created_at) VALUES (515, 'new', 644.59, NOW())
+2027-01-04T09:00:00.173054Z	   13 Query	SELECT status, COUNT(*) FROM orders WHERE customer_id BETWEEN 1232 AND 1252 GROUP BY status
+2027-01-04T09:00:00.176659Z	   11 Query	SELECT c.ref, COUNT(o.id) FROM customers c JOIN orders o ON o.customer_id = c.id WHERE c.id IN (746, 380, 641) GROUP BY c.ref
+2027-01-04T09:00:00.180615Z	   12 Query	SELECT LAST_INSERT_ID()
+2027-01-04T09:00:00.182345Z	   13 Query	BEGIN
+2027-01-04T09:00:00.186008Z	   12 Query	SELECT SUM(total) FROM orders WHERE customer_id = 215
+2027-01-04T09:00:00.188839Z	   11 Quit
+2027-01-04T09:00:00.190608Z	   12 Quit
+2027-01-04T09:00:00.193785Z	   13 Query	UPDATE orders SET status = 'paid' WHERE id = 69242
+2027-01-04T09:00:00.195627Z	   13 Query	UPDATE customers SET name = CONCAT(name, '.') WHERE id = 489
+2027-01-04T09:00:00.198904Z	   13 Query	COMMIT
+2027-01-04T09:00:00.202064Z	   13 Query	SELECT order_id, at FROM audit WHERE order_id = 69242
+2027-01-04T09:00:00.205024Z	   13 Query	SELECT status, COUNT(*) FROM orders WHERE customer_id BETWEEN 209 AND 229 GROUP BY status
+2027-01-04T09:00:00.206891Z	   13 Quit
