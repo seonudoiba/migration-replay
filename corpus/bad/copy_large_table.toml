@@ -1,0 +1,3 @@
+# The shadow is small and fast; any write block longer than half a second fails this case.
+[ddl]
+block_writes_s = 0.5

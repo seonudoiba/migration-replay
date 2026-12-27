@@ -18,6 +18,9 @@
 #   -- expect-exit: 1
 #   -- expect-class: error_new        a reported (not expected) divergence of this class
 #   -- expect-expected: error_new     an expected divergence of this class
+#   -- locks: on                      also run the lock analysis: shadow a is reset and migrated while the traffic
+#                                     plays against it (slowed down to last about a minute), and the report is rebuilt
+#                                     with the result; `expect-lock-class` lines are then checked against that report
 # A case's .toml file, if present, is passed as the config (for [[expect]] entries).
 set -euo pipefail
 
@@ -71,6 +74,9 @@ head = open(sql, encoding="utf-8").read()
 want_exit = int(re.search(r"--\s*expect-exit:\s*(\d+)", head).group(1))
 want_classes = re.findall(r"--\s*expect-class:\s*(\w+)", head)
 want_expected = re.findall(r"--\s*expect-expected:\s*(\w+)", head)
+if len(sys.argv) > 4 and sys.argv[4] == "locks":
+    want_classes = re.findall(r"--\s*expect-lock-class:\s*(\w+)", head)
+    want_expected = []
 r = json.load(open(report, encoding="utf-8"))
 reported = {i["class"] for k in ("blocking", "warnings", "infos") for i in r[k]}
 expected = {i["class"] for i in r["expected"]}
@@ -104,7 +110,20 @@ run_case() {
     echo "   FAIL: no report (exit $code); see $out/run.log"
     return 1
   fi
-  check "$sql" "$out/replay/report.json" "$code"
+  check "$sql" "$out/replay/report.json" "$code" || return 1
+  grep -q -- "-- locks: on" "$sql" || return 0
+  echo "   lock analysis on shadow a"
+  mr shadow reset --name a --state "$state" >"$out/reset-locks.log" 2>&1 \
+    || { echo "   FAIL: shadow reset failed; see $out/reset-locks.log"; return 1; }
+  local lcode=0
+  mr locks --traffic "$work/traffic.mrt" --shadow a --sql-file "$sql" --cut none --speed 0.004 --warmup 15s \
+    --cooldown 5s -c "$config" -o "$out/locks" --state "$state" >"$out/locks.log" 2>&1 || lcode=$?
+  [[ -f "$out/locks/locks.json" ]] || { echo "   FAIL: no lock analysis (exit $lcode); see $out/locks.log"; return 1; }
+  grep -E "^  (locks|latency|ddl)" "$out/locks.log" | sed 's/^/   /' || true
+  code=0
+  mr report --run "$out/replay" --locks "$out/locks/locks.json" -c "$config" \
+    --migration "$out/migrate/b/migration.json" >"$out/report-locks.log" 2>&1 || code=$?
+  check "$sql" "$out/replay/report.json" "$code" locks
 }
 
 : >"$work/none.toml"

@@ -1,0 +1,48 @@
+# Migration Replay for GitLab CI. Include it and extend `.mreplay` in a job that runs on a runner inside the network
+# that holds the snapshot (tag it, e.g. `mreplay`), never on shared runners: the shadows hold production data.
+#
+#   include:
+#     - remote: https://raw.githubusercontent.com/seonudoiba/migration-replay/main/ci/gitlab/mreplay.gitlab-ci.yml
+#   migration-replay:
+#     extends: .mreplay
+#     tags: [mreplay]
+#     variables:
+#       MREPLAY_TRAFFIC: /srv/mreplay/latest/traffic.mrt
+#       MREPLAY_SNAPSHOT: /srv/mreplay/latest/snap
+#     rules:
+#       - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+#         changes: [migrations/**/*]
+
+.mreplay:
+  variables:
+    MREPLAY: mreplay                      # the binary on the runner
+    MREPLAY_CONFIG: mreplay.toml
+    MREPLAY_TRAFFIC: ""                   # required
+    MREPLAY_SNAPSHOT: ""                  # used when the runner has no shadows yet
+    MREPLAY_STATE: /srv/mreplay/state     # kept between jobs, so shadows are reset rather than rebuilt
+    MREPLAY_LOCKS: "false"
+    MREPLAY_OUTPUT: mreplay-out
+    MREPLAY_FAIL_ON_INCONCLUSIVE: "true"
+  script:
+    - |
+      set -uo pipefail
+      args=(all --traffic "$MREPLAY_TRAFFIC" -c "$MREPLAY_CONFIG" --state "$MREPLAY_STATE" -o "$MREPLAY_OUTPUT"
+            --link "$CI_JOB_URL/artifacts/file/$MREPLAY_OUTPUT/replay/report.html")
+      [ -n "$MREPLAY_SNAPSHOT" ] && args+=(--snapshot "$MREPLAY_SNAPSHOT")
+      [ "$MREPLAY_LOCKS" = "true" ] && args+=(--locks)
+      code=0
+      "$MREPLAY" "${args[@]}" </dev/null || code=$?
+      echo "mreplay exit code $code"
+      if [ "$code" -eq 3 ] && [ "$MREPLAY_FAIL_ON_INCONCLUSIVE" != "true" ]; then code=0; fi
+      exit "$code"
+  artifacts:
+    when: always
+    expire_in: 30 days
+    # The redacted reports only: not the traffic, plans or divergence log, which can hold production values.
+    paths:
+      - $MREPLAY_OUTPUT/replay/report.html
+      - $MREPLAY_OUTPUT/replay/report.json
+      - $MREPLAY_OUTPUT/replay/summary.md
+      - $MREPLAY_OUTPUT/migrate/*/schema-diff.txt
+    reports:
+      junit: $MREPLAY_OUTPUT/replay/junit.xml

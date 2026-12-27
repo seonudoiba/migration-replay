@@ -308,10 +308,10 @@ fn locks(o: &mut String, l: &mr_locks::LockReport) {
         l.errors_during.deadlocks,
         l.errors_during.other
     );
-    if let Some(e) = l.traffic_ended_s.filter(|e| *e < l.migration_end_s) {
+    if let Some(e) = l.traffic_ended_s {
         let _ = write!(
             o,
-            "<p class=\"note\">The traffic ended at {e:.1} s, before the migration did: waits are a lower bound.</p>"
+            "<p class=\"note\">The traffic ended at {e:.1} s, before the migration's DDL did: waits are a lower bound.</p>"
         );
     }
     // Timeline: p99 latency per second as bars, sessions waiting as red bars, the migration shaded.

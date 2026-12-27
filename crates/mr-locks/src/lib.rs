@@ -117,9 +117,12 @@ pub struct LockReport {
     pub migration_end_s: f64,
     pub end_s: f64,
     pub replayed: u64,
-    /// The traffic ran out before the cool-down ended; if before the migration ended, the migration ran partly
-    /// without load and the waits are a lower bound.
+    /// When the last replayed statement was due, if that was before the last DDL statement ended: the migration ran
+    /// partly without load and the waits are a lower bound.
     pub traffic_ended_s: Option<f64>,
+    /// When the last DDL statement ended.
+    #[serde(default)]
+    pub ddl_end_s: f64,
     /// Latency of replayed statements due before and during the migration.
     pub latency_before: Percentiles,
     pub latency_during: Percentiles,
@@ -153,13 +156,33 @@ impl LockReport {
     }
 }
 
+/// The sessions waiting now, by connection id. Wait times are measured here from when a session is first seen
+/// waiting: the server's own (`PROCESSLIST.TIME`, `TRX_WAIT_STARTED` against `NOW()`) follow each session's clock,
+/// which the replay sets to the captured time.
 const MONITOR_SQL: &str = "SELECT \
-    (SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE STATE LIKE 'Waiting for table metadata lock%'), \
-    (SELECT COALESCE(MAX(TIME), 0) FROM information_schema.PROCESSLIST WHERE STATE LIKE 'Waiting for table metadata lock%'), \
-    (SELECT COUNT(*) FROM information_schema.INNODB_TRX WHERE TRX_STATE = 'LOCK WAIT'), \
-    (SELECT COALESCE(MAX(TIMESTAMPDIFF(MICROSECOND, TRX_WAIT_STARTED, NOW(6))), 0) / 1e6 \
-       FROM information_schema.INNODB_TRX WHERE TRX_STATE = 'LOCK WAIT'), \
+    (SELECT GROUP_CONCAT(ID) FROM information_schema.PROCESSLIST WHERE STATE LIKE 'Waiting for table metadata lock%'), \
+    (SELECT GROUP_CONCAT(TRX_MYSQL_THREAD_ID) FROM information_schema.INNODB_TRX WHERE TRX_STATE = 'LOCK WAIT'), \
     UNIX_TIMESTAMP(NOW(6))";
+
+/// Tracks how long each waiting session has been waiting, across samples.
+#[derive(Default)]
+struct Waits {
+    first_seen: std::collections::HashMap<(bool, u64), f64>,
+}
+
+impl Waits {
+    /// Record the sessions waiting at `t` (`row` for row locks); returns how many, and the longest wait so far.
+    fn update(&mut self, t: f64, ids: Option<&str>, row: bool) -> (u32, f64) {
+        let now: Vec<u64> = ids.unwrap_or("").split(',').filter_map(|x| x.trim().parse().ok()).collect();
+        self.first_seen.retain(|(r, id), _| *r != row || now.contains(id));
+        let mut longest: f64 = 0.0;
+        for id in &now {
+            let first = *self.first_seen.entry((row, *id)).or_insert(t);
+            longest = longest.max(t - first);
+        }
+        (now.len() as u32, longest)
+    }
+}
 
 fn unix_now() -> f64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0)
@@ -215,16 +238,22 @@ pub fn analyze<R: Read + Seek + Send>(
         let monitor = s.spawn(|| {
             let mut samples = Vec::new();
             let mut last_error = None;
+            let mut waits = Waits::default();
             while !stop_monitor.load(Ordering::Relaxed) {
                 let next = Instant::now() + opts.sample_every;
-                match monitor_conn.query_first::<(u32, f64, u32, f64, f64), _>(MONITOR_SQL) {
-                    Ok(Some((mdl, mdl_s, row, row_s, server_now))) => samples.push(LockSample {
-                        t_s: if server_now > 0.0 { server_now - t0_unix } else { t0.elapsed().as_secs_f64() },
-                        mdl_waiting: mdl,
-                        mdl_longest_s: mdl_s,
-                        row_waiting: row,
-                        row_longest_s: row_s,
-                    }),
+                match monitor_conn.query_first::<(Option<String>, Option<String>, f64), _>(MONITOR_SQL) {
+                    Ok(Some((mdl_ids, row_ids, server_now))) => {
+                        let t = if server_now > 0.0 { server_now - t0_unix } else { t0.elapsed().as_secs_f64() };
+                        let (mdl, mdl_s) = waits.update(t, mdl_ids.as_deref(), false);
+                        let (row, row_s) = waits.update(t, row_ids.as_deref(), true);
+                        samples.push(LockSample {
+                            t_s: t,
+                            mdl_waiting: mdl,
+                            mdl_longest_s: mdl_s,
+                            row_waiting: row,
+                            row_longest_s: row_s,
+                        });
+                    }
                     Ok(None) => {}
                     Err(e) => last_error = Some(e.to_string()),
                 }
@@ -250,7 +279,7 @@ pub fn analyze<R: Read + Seek + Send>(
         log(format!("migration done; cooling down for {} s", opts.cooldown.as_secs()));
         wait_while_loading(opts.cooldown);
         stop_load.store(true, Ordering::Relaxed);
-        let (load_result, ended_at) = loader.join().unwrap_or_else(|_| {
+        let (load_result, _) = loader.join().unwrap_or_else(|_| {
             (Err(mr_replay::ReplayError::Worker("the load thread panicked".into())), t0.elapsed().as_secs_f64())
         });
         stop_monitor.store(true, Ordering::Relaxed);
@@ -260,7 +289,7 @@ pub fn analyze<R: Read + Seek + Send>(
         {
             log(format!("warning: the lock monitor got no samples: {e}"));
         }
-        let traffic_ended = load_result.as_ref().ok().filter(|l| l.traffic_ended).map(|_| ended_at);
+        let traffic_ended = load_result.as_ref().ok().is_some_and(|l| l.traffic_ended);
         (load_result, samples, outcome, mig_start, mig_end, traffic_ended)
     });
     let outcome = outcome?;
@@ -281,11 +310,13 @@ pub fn analyze<R: Read + Seek + Send>(
         migration_end_s: mig_end,
         end_s,
         replayed: load.counts.replayed,
-        traffic_ended_s: traffic_ended,
         ..Default::default()
     };
     let ddl: Vec<(String, f64, f64)> = outcome.ddl().map(|d| (d.sql.clone(), ddl_start(d.at_s), d.approx_s)).collect();
     summarize(&mut report, &events, &samples, &ddl, opts.sample_every.as_secs_f64(), opts.warmup.as_secs_f64());
+    if !traffic_ended {
+        report.traffic_ended_s = None;
+    }
     Ok((report, outcome))
 }
 
@@ -311,6 +342,12 @@ fn summarize(
         }
     }
     r.statements_during = during.len() as u64;
+    r.ddl_end_s = ddl.iter().map(|(_, start, dur)| start + dur).fold(f64::NAN, f64::max);
+    if r.ddl_end_s.is_nan() {
+        r.ddl_end_s = me;
+    }
+    let last_due = events.iter().map(|e| e.sent_s).fold(0.0, f64::max);
+    r.traffic_ended_s = (last_due < r.ddl_end_s).then_some(last_due);
     r.latency_before = percentiles(&mut before);
     r.latency_during = percentiles(&mut during);
     let waiting = |s: &LockSample| s.mdl_waiting + s.row_waiting;
@@ -394,5 +431,19 @@ mod tests {
         assert_eq!(r.timeline.len(), 25);
         assert_eq!((r.timeline[12].statements, r.timeline[12].waiting), (1, 3));
         assert!(r.headline().starts_with("up to 5 sessions waited"));
+        assert_eq!(r.ddl_end_s, 17.1);
+        assert_eq!(r.traffic_ended_s, Some(13.0), "the last statement was due before the last DDL ended");
+    }
+
+    #[test]
+    fn waits_are_timed_from_first_sight() {
+        let mut w = Waits::default();
+        assert_eq!(w.update(10.0, Some("7"), false), (1, 0.0));
+        assert_eq!(w.update(10.5, Some("7,9"), false), (2, 0.5));
+        assert_eq!(w.update(12.0, Some("9"), false), (1, 1.5), "7 stopped waiting; 9 since 10.5");
+        assert_eq!(w.update(12.5, None, false), (0, 0.0));
+        assert_eq!(w.update(13.0, Some("9"), false), (1, 0.0), "a new wait starts again");
+        assert_eq!(w.update(13.0, Some("4"), true).0, 1, "row waits are tracked separately");
+        assert_eq!(w.update(14.0, Some("9"), false), (1, 1.0));
     }
 }

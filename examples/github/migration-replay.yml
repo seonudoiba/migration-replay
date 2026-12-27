@@ -1,0 +1,23 @@
+# .github/workflows/migration-replay.yml: check every pull request that changes a migration.
+name: Migration Replay
+on:
+  pull_request:
+    paths: ["migrations/**"]
+permissions:
+  contents: read
+  pull-requests: write   # for the summary comment
+jobs:
+  replay:
+    # A self-hosted runner inside the network that holds the snapshot (see docs/self-hosted-runner.md).
+    # Never use GitHub-hosted runners: the shadows hold production data.
+    runs-on: [self-hosted, mreplay]
+    concurrency: mreplay   # one run at a time per runner: the shadows are shared
+    steps:
+      - uses: actions/checkout@v4
+      - uses: seonudoiba/migration-replay/action@main
+        with:
+          traffic: /srv/mreplay/latest/traffic.mrt
+          snapshot: /srv/mreplay/latest/snap
+          config: mreplay.toml
+          state: /srv/mreplay/state
+          locks: "false"

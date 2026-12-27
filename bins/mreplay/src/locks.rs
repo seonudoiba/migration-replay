@@ -144,8 +144,10 @@ fn print(r: &LockReport, o: &mr_shadow::migrate::Outcome) {
         "  errors      during the migration: {} lock wait timeouts, {} deadlocks, {} other, {} replayer",
         e.lock_wait_timeouts, e.deadlocks, e.other, e.replayer
     );
-    if let Some(end) = r.traffic_ended_s.filter(|e| *e < r.migration_end_s) {
-        println!("  note        the traffic ended at {end:.1} s, before the migration did: waits are a lower bound");
+    if let Some(end) = r.traffic_ended_s {
+        println!(
+            "  note        the traffic ended at {end:.1} s, before the migration's DDL did: waits are a lower bound"
+        );
     }
     for d in &r.ddl {
         println!(

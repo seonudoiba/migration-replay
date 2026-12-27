@@ -4,6 +4,7 @@
 //! exporting traffic files, snapshots, Docker shadows, the migration step with its ALTER algorithm probe, replay with
 //! comparison, latency and plan analysis, the lock analysis under traffic, expected changes and reports.
 
+mod all;
 mod db;
 mod locks;
 mod report;
@@ -53,6 +54,8 @@ enum Command {
     Report(report::ReportArgs),
     /// Run the migration on a fresh shadow while the traffic plays against it, and report lock waits.
     Locks(locks::LocksArgs),
+    /// The whole pipeline for CI: fresh shadows, migrate, replay, lock analysis, reports.
+    All(all::AllArgs),
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -155,7 +158,19 @@ struct ExportArgs {
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
-    let result = match cli.command {
+    match dispatch(cli.command) {
+        Ok(code) => ExitCode::from(code),
+        Err(e) => {
+            eprintln!("error: {e:#}");
+            // Exit code 2: tool or environment error, as in the report's exit-code table.
+            ExitCode::from(2)
+        }
+    }
+}
+
+/// Run one command; its exit code.
+fn dispatch(command: Command) -> anyhow::Result<u8> {
+    match command {
         Command::Import(a) => import(a).map(|()| 0),
         Command::Inspect(a) => inspect(a).map(|()| 0),
         Command::Export(a) => export(a).map(|()| 0),
@@ -165,15 +180,15 @@ fn main() -> ExitCode {
         Command::Run(a) => run::run(a),
         Command::Report(a) => report::report(a),
         Command::Locks(a) => locks::locks(a),
-    };
-    match result {
-        Ok(code) => ExitCode::from(code),
-        Err(e) => {
-            eprintln!("error: {e:#}");
-            // Exit code 2: tool or environment error, as in the report's exit-code table.
-            ExitCode::from(2)
-        }
+        Command::All(a) => all::all(a),
     }
+}
+
+/// Parse and run a command line (without the program name), as `all` does for each step.
+fn run_args<S: AsRef<std::ffi::OsStr>>(args: &[S]) -> anyhow::Result<u8> {
+    let argv = std::iter::once(std::ffi::OsStr::new("mreplay")).chain(args.iter().map(AsRef::as_ref));
+    let cli = Cli::try_parse_from(argv).map_err(|e| anyhow::anyhow!("internal command line: {e}"))?;
+    dispatch(cli.command)
 }
 
 fn open_input(path: &Path) -> Result<Box<dyn BufRead>> {

@@ -1,0 +1,27 @@
+# .github/workflows/mreplay-nightly.yml: a fresh snapshot and traffic window every night, so pull requests are checked
+# against recent data. Runs on the same self-hosted runner; the production credentials are a repository secret.
+name: Migration Replay nightly snapshot
+on:
+  schedule: [{ cron: "30 2 * * *" }]
+  workflow_dispatch:
+jobs:
+  snapshot:
+    runs-on: [self-hosted, mreplay]
+    concurrency: mreplay
+    steps:
+      - name: Snapshot and traffic
+        env:
+          MYSQL_PWD: ${{ secrets.MREPLAY_CAPTURE_PASSWORD }}
+          DSN: mysql://mreplay_capture@prod-db.internal:3306/app
+        run: |
+          set -euo pipefail
+          day="/srv/mreplay/$(date +%F)"
+          mkdir -p "$day"
+          # Traffic: import the last hour of the general log copied from production (or a Tenant Guard capture).
+          mreplay import --from general-log /srv/mreplay/incoming/general.log --duration 1h -o "$day/traffic.mrt"
+          mreplay snapshot --dsn "$DSN" -o "$day/snap"
+          # New snapshot: drop the old shadows so the next pull request creates them from it.
+          mreplay shadow down --state /srv/mreplay/state || true
+          ln -sfn "$day" /srv/mreplay/latest
+          # Keep a week.
+          find /srv/mreplay -maxdepth 1 -name '20*' -mtime +7 -exec rm -rf {} +

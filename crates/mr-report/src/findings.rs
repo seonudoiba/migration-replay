@@ -262,11 +262,11 @@ fn locks(l: &LockReport, t: &Thresholds) -> Vec<Finding> {
         l.errors_during.lock_wait_timeouts,
         l.errors_during.deadlocks
     );
-    let short_traffic = l.traffic_ended_s.filter(|e| *e < l.migration_end_s).map(|e| {
+    let short_traffic = l.traffic_ended_s.map(|e| {
         format!(
             "the traffic ended {} into the migration, so its last {} ran without load: waits are a lower bound",
             secs((e - l.migration_start_s).max(0.0)),
-            secs(l.migration_end_s - e.max(l.migration_start_s))
+            secs(l.ddl_end_s - e.max(l.migration_start_s))
         )
     });
     let mut attributed = 0;

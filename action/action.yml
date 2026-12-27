@@ -1,0 +1,145 @@
+name: Migration Replay
+description: >
+  Replay captured production traffic against a copy of the database before and after a migration, and fail the
+  check when the migration would break the application or stall production.
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  traffic:
+    description: Traffic file (.mrt) captured from production.
+    required: true
+  config:
+    description: mreplay config file ([migration], [[expect]], [perf], [locks], [ddl], [report]).
+    default: mreplay.toml
+  snapshot:
+    description: Snapshot directory, used to create the shadows when the runner has none yet.
+    default: ""
+  sql-files:
+    description: Migration SQL files, one per line, instead of the config's [migration] section.
+    default: ""
+  locks:
+    description: Also run the lock analysis on a third shadow (slower; needs room for three copies).
+    default: "false"
+  state:
+    description: Shadow state directory. Keep it on the runner between jobs so shadows are reset, not rebuilt.
+    default: ${{ runner.temp }}/mreplay-state
+  output:
+    description: Results directory.
+    default: mreplay-out
+  mreplay:
+    description: Path to the mreplay binary. Leave empty to install it from this action's source with cargo.
+    default: ""
+  comment:
+    description: Post (or update) the Markdown summary as a pull-request comment.
+    default: "true"
+  fail-on-inconclusive:
+    description: Fail the check when the replay is inconclusive (exit 3), not only on blocking findings.
+    default: "true"
+
+outputs:
+  exit-code:
+    description: "0 pass, 1 blocking findings or failed migration, 2 tool error, 3 inconclusive."
+    value: ${{ steps.run.outputs.exit-code }}
+  report-dir:
+    description: Directory with report.html, report.json, junit.xml and summary.md.
+    value: ${{ steps.run.outputs.report-dir }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install mreplay
+      id: install
+      shell: bash
+      env:
+        MREPLAY_BIN: ${{ inputs.mreplay }}
+        ACTION_DIR: ${{ github.action_path }}
+      run: |
+        set -euo pipefail
+        if [[ -n "$MREPLAY_BIN" ]]; then
+          echo "bin=$MREPLAY_BIN" >>"$GITHUB_OUTPUT"
+        elif command -v mreplay >/dev/null; then
+          echo "bin=$(command -v mreplay)" >>"$GITHUB_OUTPUT"
+        else
+          cargo install --locked --path "$ACTION_DIR/../bins/mreplay" --root "$RUNNER_TEMP/mreplay"
+          echo "bin=$RUNNER_TEMP/mreplay/bin/mreplay" >>"$GITHUB_OUTPUT"
+        fi
+
+    - name: Run Migration Replay
+      id: run
+      shell: bash
+      env:
+        MREPLAY_BIN: ${{ steps.install.outputs.bin }}
+        TRAFFIC: ${{ inputs.traffic }}
+        CONFIG: ${{ inputs.config }}
+        SNAPSHOT: ${{ inputs.snapshot }}
+        SQL_FILES: ${{ inputs.sql-files }}
+        LOCKS: ${{ inputs.locks }}
+        STATE: ${{ inputs.state }}
+        OUTPUT: ${{ inputs.output }}
+        LINK: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: |
+        set -uo pipefail
+        args=(all --traffic "$TRAFFIC" -c "$CONFIG" --state "$STATE" -o "$OUTPUT" --link "$LINK")
+        [[ -n "$SNAPSHOT" ]] && args+=(--snapshot "$SNAPSHOT")
+        [[ "$LOCKS" == "true" ]] && args+=(--locks)
+        while IFS= read -r f; do
+          [[ -n "$f" ]] && args+=(--sql-file "$f")
+        done <<<"$SQL_FILES"
+        code=0
+        "$MREPLAY_BIN" "${args[@]}" </dev/null || code=$?
+        echo "exit-code=$code" >>"$GITHUB_OUTPUT"
+        echo "report-dir=$OUTPUT/replay" >>"$GITHUB_OUTPUT"
+        if [[ -f "$OUTPUT/replay/summary.md" ]]; then
+          cat "$OUTPUT/replay/summary.md" >>"$GITHUB_STEP_SUMMARY"
+        fi
+
+    - name: Upload the report
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: mreplay-report
+        # The redacted reports only: not the traffic, plans or divergence log, which can hold production values.
+        path: |
+          ${{ inputs.output }}/replay/report.html
+          ${{ inputs.output }}/replay/report.json
+          ${{ inputs.output }}/replay/junit.xml
+          ${{ inputs.output }}/replay/summary.md
+          ${{ inputs.output }}/migrate/*/schema-diff.txt
+        if-no-files-found: ignore
+
+    - name: Comment on the pull request
+      if: always() && inputs.comment == 'true' && github.event_name == 'pull_request'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        PR: ${{ github.event.pull_request.number }}
+        REPO: ${{ github.repository }}
+        SUMMARY: ${{ inputs.output }}/replay/summary.md
+      run: |
+        set -euo pipefail
+        [[ -f "$SUMMARY" ]] || exit 0
+        marker='<!-- mreplay-summary -->'
+        body="$(printf '%s\n%s' "$marker" "$(cat "$SUMMARY")")"
+        existing="$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
+          --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -1)"
+        if [[ -n "$existing" ]]; then
+          gh api -X PATCH "repos/$REPO/issues/comments/$existing" -f body="$body" >/dev/null
+        else
+          gh api "repos/$REPO/issues/$PR/comments" -f body="$body" >/dev/null
+        fi
+
+    - name: Set the check status
+      shell: bash
+      env:
+        CODE: ${{ steps.run.outputs.exit-code }}
+        STRICT: ${{ inputs.fail-on-inconclusive }}
+      run: |
+        case "$CODE" in
+          0) echo "Migration Replay passed" ;;
+          1) echo "::error::Migration Replay found blocking problems; see the report artefact"; exit 1 ;;
+          3) if [[ "$STRICT" == "true" ]]; then echo "::error::Migration Replay was inconclusive"; exit 1; fi
+             echo "::warning::Migration Replay was inconclusive" ;;
+          *) echo "::error::mreplay failed (exit $CODE)"; exit 1 ;;
+        esac
